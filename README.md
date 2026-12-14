@@ -15,7 +15,8 @@ grid battles against husks, stingers, brutes, hexers and the Gloam King.
 
 Open `game/index.html` in a desktop browser. One static file, no network
 requests, no build step. Mouse or keyboard (arrows + Enter, A attack,
-Q ability, Space wait, Esc cancel).
+Q ability, Space wait, U undo move, Esc cancel). Units at or below 25% health
+pulse as a low-HP warning, and the combat forecast shows critical-hit damage.
 
 ## What's inside
 
