@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lanterns of the Hollow Vale — a turn-based tactics game</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+:root{--ink:#f3ead8;--dim:#b9ac93;--gold:#f2c14e;--teal:#43d6c0;--red:#ff7a66;--panel:rgba(18,24,32,.92);--line:rgba(242,193,78,.35)}
+html,body{height:100%;overflow:hidden}
+body{font-family:"Segoe UI","Trebuchet MS",Verdana,sans-serif;color:var(--ink);
+background:radial-gradient(1000px 520px at 82% -10%,rgba(242,193,78,.20),transparent 60%),
+radial-gradient(900px 620px at 6% 112%,rgba(35,110,95,.45),transparent 60%),
+linear-gradient(180deg,#0b1520,#10202a 48%,#081018)}
+#app{position:relative;width:100vw;height:100vh;min-width:1080px;min-height:660px;padding:14px 18px}
+.motes{position:absolute;inset:0;pointer-events:none;opacity:.55;background:
+radial-gradient(3px 3px at 12% 22%,#ffe9a8 50%,transparent 51%),
+radial-gradient(2px 2px at 34% 68%,#ffe9a8 50%,transparent 51%),
+radial-gradient(3px 3px at 67% 16%,#bff5e8 50%,transparent 51%),
+radial-gradient(2px 2px at 88% 44%,#ffe9a8 50%,transparent 51%),
+radial-gradient(2px 2px at 52% 88%,#bff5e8 50%,transparent 51%),
+radial-gradient(3px 3px at 24% 42%,#ffe9a8 50%,transparent 51%)}
+header{position:relative;display:flex;align-items:center;gap:16px;height:58px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:27px;letter-spacing:.5px;color:#ffe9a8;text-shadow:0 2px 14px rgba(242,193,78,.35)}
+h1 small{display:block;font-family:"Segoe UI",sans-serif;font-size:11px;letter-spacing:2.6px;color:var(--dim);text-transform:uppercase}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px}
+.pill b{color:var(--gold)}
+button{font:inherit;color:var(--ink);background:linear-gradient(180deg,#2a3d4d,#182635);border:1px solid var(--line);
+border-radius:10px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--gold);color:#ffe9a8}
+button:disabled{opacity:.42;cursor:default}
+button.primary{background:linear-gradient(180deg,#c98f1e,#96660d);color:#fff8e6;font-weight:700}
+#order{position:relative;display:flex;align-items:center;gap:7px;margin:2px 0 10px;min-height:46px}
+#order .lbl{font-size:11px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-right:2px}
+.chip{display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid rgba(255,255,255,.14);
+border-radius:999px;padding:4px 11px 4px 5px;font-size:12.5px;opacity:.75}
+.chip .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:#23404f;border:2px solid var(--teal)}
+.chip.enemy .dot{background:#4a2430;border-color:var(--red)}
+.chip.active{opacity:1;border-color:var(--gold);box-shadow:0 0 0 2px rgba(242,193,78,.35),0 4px 16px rgba(0,0,0,.4);transform:translateY(-2px)}
+.chip.done{opacity:.34}.chip.dead{display:none}
+main{position:relative;display:grid;grid-template-columns:1fr 308px;gap:16px}
+#boardwrap{background:rgba(8,16,24,.72);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+#objective{display:flex;justify-content:space-between;font-size:13.5px;color:var(--dim);margin-bottom:10px}
+#objective b{color:#ffe9a8}
+#board{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.tile{position:relative;aspect-ratio:1.18;border-radius:10px;border:1px solid rgba(255,255,255,.10);cursor:pointer;overflow:hidden}
+.tile.plain{background:linear-gradient(145deg,#33513d,#27402f)}
+.tile.forest{background:linear-gradient(145deg,#1e4634,#14301f)}
+.tile.hill{background:linear-gradient(145deg,#6d5b39,#4e4028)}
+.tile.water{background:linear-gradient(145deg,#1d5f7a,#123f58)}
+.tile.ruin{background:linear-gradient(145deg,#565064,#3a3548)}
+.tile .terr{position:absolute;left:6px;bottom:3px;font-size:15px;opacity:.85}
+.tile .coord{position:absolute;right:5px;top:3px;font-size:9px;color:rgba(255,255,255,.38)}
+.tile.move{box-shadow:inset 0 0 0 3px rgba(67,214,192,.85);filter:brightness(1.22)}
+.tile.target{box-shadow:inset 0 0 0 3px rgba(255,122,102,.95);filter:brightness(1.25)}
+.tile.healt{box-shadow:inset 0 0 0 3px rgba(140,255,170,.95)}
+.tile.cursor{outline:3px solid #fff;outline-offset:-3px}
+.tile.path{box-shadow:inset 0 0 0 3px rgba(242,193,78,.95)}
+.unit{position:absolute;inset:7% 16% 12%;border-radius:50% 50% 46% 46%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+background:radial-gradient(circle at 35% 28%,#4d7d94,#1d3c4e 72%);border:2.5px solid var(--teal);
+box-shadow:0 7px 14px rgba(0,0,0,.5);z-index:2;transition:transform .18s}
+.unit.enemy{background:radial-gradient(circle at 35% 28%,#96505e,#4a2230 72%);border-color:var(--red)}
+.unit.boss{inset:2% 8% 7%;border-color:var(--gold);background:radial-gradient(circle at 35% 25%,#8a6a2a,#3d2c10 75%)}
+.unit.active{transform:translateY(-5px) scale(1.07);box-shadow:0 0 0 3px rgba(242,193,78,.8),0 12px 20px rgba(0,0,0,.55)}
+.unit .glyph{font-size:27px;line-height:1;text-shadow:0 2px 5px #000}
+.unit .nm{font-size:9.5px;letter-spacing:.4px;color:#fff;opacity:.92}
+.hpbar{position:absolute;left:10%;right:10%;bottom:4px;height:7px;background:rgba(0,0,0,.65);border-radius:99px;overflow:hidden;z-index:3;border:1px solid rgba(255,255,255,.35)}
+.hpbar i{display:block;height:100%;background:linear-gradient(90deg,#58e39a,#b7f26d)}
+.unit.enemy .hpbar i{background:linear-gradient(90deg,#ff7a66,#ffb36b)}
+.hpnum{position:absolute;top:2px;left:6px;z-index:3;font-size:11px;font-weight:700;text-shadow:0 1px 4px #000}
+.badge{position:absolute;top:2px;right:5px;z-index:3;font-size:11px}
+.float{position:absolute;z-index:6;font-weight:800;font-size:21px;color:#ffe9a8;text-shadow:0 2px 6px #000;animation:rise 1.1s forwards;pointer-events:none}
+@keyframes rise{to{transform:translateY(-42px);opacity:0}}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card h2{font-family:Georgia,serif;font-size:19px;color:#ffe9a8;margin-bottom:3px}
+.card .sub{font-size:12.5px;color:var(--dim);margin-bottom:9px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;font-size:13px}
+.stats span{color:var(--dim)}.stats b{float:right;color:#fff}
+#forecast{font-size:13.5px;line-height:1.5;color:#ffe9c9;min-height:42px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions button{padding:10px 6px;font-size:13.5px}
+#log{flex:1;min-height:118px;font-size:12.5px;line-height:1.55;color:var(--dim);overflow:hidden}
+#log div:first-child{color:var(--ink)}
+.legend{font-size:11.5px;color:var(--dim);line-height:1.7}
+.overlay{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(5,10,16,.72);backdrop-filter:blur(3px)}
+.sheet{width:min(760px,92vw);background:linear-gradient(180deg,rgba(24,36,48,.97),rgba(13,22,32,.97));
+border:1px solid var(--gold);border-radius:24px;padding:38px 46px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.sheet .lantern{font-size:56px;filter:drop-shadow(0 0 22px rgba(242,193,78,.8))}
+.sheet h2{font-family:Georgia,serif;font-size:42px;color:#ffe9a8;margin:6px 0}
+.sheet p{color:var(--dim);line-height:1.65;font-size:15px;margin:10px auto;max-width:620px}
+.sheet .row{display:flex;gap:12px;justify-content:center;margin-top:20px}
+.sheet button{padding:12px 26px;font-size:15px}
+.heroes{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.hero{width:150px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:11px 8px;font-size:12px;color:var(--dim);line-height:1.45}
+.hero .g{font-size:29px}.hero b{display:block;color:#fff;font-size:13.5px}
+.hidden{display:none!important}
+footer{position:relative;margin-top:10px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between}
+kbd{background:#22303d;border:1px solid #46586a;border-bottom-width:3px;border-radius:5px;padding:0 6px;font-family:inherit}
+</style></head><body>
+<div id="app"><div class="motes"></div>
+<header>
+ <h1>Lanterns of the Hollow Vale<small>Turn-based tactics · three battles</small></h1>
+ <div style="flex:1"></div>
+ <div class="pill" id="battlePill">Battle <b>1 / 3</b></div>
+ <div class="pill" id="roundPill">Round <b>1</b></div>
+ <div class="pill" id="phasePill">Your move</div>
+ <button id="soundBtn">Sound: on</button><button id="restartBtn">Restart battle</button>
+</header>
+<div id="order"><span class="lbl">Turn order</span></div>
+<main>
+ <section id="boardwrap">
+  <div id="objective"><span id="objText"></span><span id="hint"></span></div>
+  <div id="board"></div>
+ </section>
+ <aside>
+  <div class="card"><h2 id="uName">—</h2><div class="sub" id="uSub">—</div><div class="stats" id="uStats"></div></div>
+  <div class="card"><div class="sub" style="margin:0 0 4px">COMBAT FORECAST</div><div id="forecast">Select a highlighted tile to move, then strike an enemy in range. Forest and ruins grant +2 defence; hills grant +1 range and +2 damage.</div></div>
+  <div class="actions">
+   <button id="attackBtn" class="primary">⚔ Attack</button>
+   <button id="abilityBtn">✦ Ability</button>
+   <button id="waitBtn">Wait</button>
+   <button id="undoBtn">Undo move</button>
+  </div>
+  <div class="card" id="log"></div>
+  <div class="legend">🌲 forest: move cost 2, +2 DEF &nbsp; ⛰ hill: cost 2, +1 RNG, +2 DMG<br>🌊 water: impassable &nbsp; 🏛 ruin: +2 DEF &nbsp; Counterattacks apply in range.</div>
+ </aside>
+</main>
+<footer><span><kbd>←↑↓→</kbd> cursor · <kbd>Enter</kbd> select / confirm · <kbd>A</kbd> attack · <kbd>Q</kbd> ability · <kbd>Space</kbd> wait · <kbd>Esc</kbd> cancel</span>
+<span>Original game · offline · no network requests</span></footer>
+
+<div class="overlay" id="title">
+ <div class="sheet"><div class="lantern">🏮</div>
+  <h2>Lanterns of the Hollow Vale</h2>
+  <p>The vale's lanterns have gone dark, and the Gloam is walking the old roads. Lead four lantern-bearers through
+  <b style="color:#ffe9a8">three grid battles</b> — read the turn order, spend each unit's move wisely, use forest, hills and ruins,
+  and relight the vale before the Gloam King snuffs the last flame.</p>
+  <div class="heroes">
+   <div class="hero"><div class="g">🛡️</div><b>Bram · Warden</b>Melee wall. Shield Wall guards allies.</div>
+   <div class="hero"><div class="g">🏹</div><b>Sella · Ranger</b>Range 3. Volley hits a whole row.</div>
+   <div class="hero"><div class="g">🔥</div><b>Orin · Pyromancer</b>Ember Nova burns a 3×3 patch.</div>
+   <div class="hero"><div class="g">🌿</div><b>Mira · Cleric</b>Mend restores an ally's health.</div>
+  </div>
+  <div class="row"><button class="primary" id="startBtn">▶ Light the first lantern</button>
+  <button id="howBtn">How to play</button></div>
+  <p id="how" class="hidden" style="text-align:left">Units act in the turn order shown at the top. On a hero's turn: click a
+  teal tile to move (or stay), then Attack / Ability / Wait. Red tiles are attackable enemies — hover for a forecast.
+  Enemies counterattack when you are inside their range. Defeat every enemy to win the battle; if all heroes fall, the vale goes dark.
+  Keyboard: arrows + Enter, A attack, Q ability, Space wait.</p>
+ </div>
+</div>
+
+<div class="overlay hidden" id="endScreen"><div class="sheet">
+ <div class="lantern" id="endIcon">🏮</div><h2 id="endTitle">Victory</h2><p id="endText"></p>
+ <div class="row"><button class="primary" id="endBtn">Continue</button></div>
+</div></div>
+</div>
+
+<script>
+"use strict";
+const W=10,H=7, $=id=>document.getElementById(id);
+const GLYPH={warden:"🛡️",ranger:"🏹",pyro:"🔥",cleric:"🌿",husk:"👻",stinger:"🦂",brute:"👹",hexer:"🔮",king:"👑"};
+const CLASSES={
+ warden:{name:"Bram",role:"Warden",hp:34,atk:9,def:4,move:4,rng:1,spd:5,ability:"Shield Wall",abDesc:"+4 DEF to self & adjacent allies, 2 rounds"},
+ ranger:{name:"Sella",role:"Ranger",hp:24,atk:8,def:2,move:5,rng:3,spd:9,ability:"Volley",abDesc:"6 damage to every enemy in her row"},
+ pyro:{name:"Orin",role:"Pyromancer",hp:22,atk:10,def:1,move:4,rng:2,spd:7,ability:"Ember Nova",abDesc:"7 damage in a 3×3 area, range 3"},
+ cleric:{name:"Mira",role:"Cleric",hp:25,atk:6,def:2,move:5,rng:2,spd:8,ability:"Mend",abDesc:"Heal an ally for 14, range 3"},
+ husk:{name:"Gloam Husk",role:"Husk",hp:20,atk:7,def:1,move:4,rng:1,spd:6},
+ stinger:{name:"Vale Stinger",role:"Stinger",hp:17,atk:8,def:1,move:6,rng:1,spd:11},
+ brute:{name:"Mire Brute",role:"Brute",hp:38,atk:11,def:3,move:3,rng:1,spd:3},
+ hexer:{name:"Gloam Hexer",role:"Hexer",hp:19,atk:9,def:1,move:4,rng:3,spd:7},
+ king:{name:"The Gloam King",role:"Boss",hp:64,atk:13,def:4,move:4,rng:2,spd:6}};
+const MAPS=[
+ {title:"Battle 1 · The Sunken Road",obj:"Defeat all 5 Gloam creatures.",
+  rows:["....ff....",".ff....hh.","...~~..h..","..f~~..rr.","....f..r..",".hh...ff..","....ff...."],
+  heroes:[["warden",1,3],["ranger",0,1],["pyro",0,5],["cleric",1,5]],
+  foes:[["husk",8,1],["husk",8,5],["stinger",7,3],["hexer",9,3],["brute",8,3]]},
+ {title:"Battle 2 · Ruins of the Tollhouse",obj:"Defeat all enemies. Reinforcements arrive in round 3!",
+  rows:["..rr..ff..",".r....f.h.","....~~....",".ff.~~.rr.","....~~....",".h..f...r.","..ff..hh.."],
+  heroes:[["warden",1,3],["ranger",0,0],["pyro",0,6],["cleric",1,6]],
+  foes:[["stinger",8,0],["husk",7,2],["hexer",9,3],["brute",7,4],["husk",8,6],["stinger",9,6]],
+  reinforce:[["stinger",9,0],["husk",9,5]]},
+ {title:"Battle 3 · The Last Lantern",obj:"Defeat the Gloam King and his court.",
+  rows:[".ff....ff.","...rrrr...",".h.r..r.h.","....~~....",".f..~~..f.","...rrrr...",".hh....hh."],
+  heroes:[["warden",1,3],["ranger",0,1],["pyro",0,5],["cleric",1,5]],
+  foes:[["hexer",8,1],["brute",7,3],["king",9,3],["brute",7,4],["hexer",8,5],["stinger",6,0],["stinger",6,6]]}];
+const TERR={".":["plain",""],f:["forest","🌲"],h:["hill","⛰️"],"~":["water","🌊"],r:["ruin","🏛️"]};
+let battle=0,round=1,units=[],order=[],turnIdx=0,active=null,mode="move",reachable=new Map(),
+    cursor={x:1,y:3},logLines=[],sound=true,seed=1234567,undoState=null,over=false,busy=false;
+function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648}
+function tileAt(x,y){return MAPS[battle].rows[y][x]}
+function unitAt(x,y){return units.find(u=>u.hp>0&&u.x===x&&u.y===y)}
+function dist(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)}
+function beep(f,d=.09,type="sine",g=.05){if(!sound)return;try{const c=beep.c||(beep.c=new(window.AudioContext||window.webkitAudioContext)());
+ const o=c.createOscillator(),v=c.createGain();o.type=type;o.frequency.value=f;v.gain.value=g;o.connect(v);v.connect(c.destination);
+ o.start();v.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d);o.stop(c.currentTime+d)}catch(e){}}
+function log(s){logLines.unshift(s);logLines=logLines.slice(0,7);$("log").innerHTML=logLines.map(x=>"<div>"+x+"</div>").join("")}
+function mkUnit(cls,x,y,team){const c=CLASSES[cls];return{cls,x,y,team,name:c.name,role:c.role,hp:c.hp,maxhp:c.hp,
+ atk:c.atk,def:c.def,move:c.move,rng:c.rng,spd:c.spd,cd:0,guard:0,moved:false,acted:false}}
+function startBattle(n){
+ battle=n;round=1;over=false;busy=false;logLines=[];
+ const m=MAPS[n];
+ units=[...m.heroes.map(h=>mkUnit(h[0],h[1],h[2],"hero")),...m.foes.map(f=>mkUnit(f[0],f[1],f[2],"enemy"))];
+ $("battlePill").innerHTML="Battle <b>"+(n+1)+" / 3</b> · "+m.title.split("· ")[1];
+ $("objText").innerHTML="<b>Objective:</b> "+m.obj;
+ log("🏮 "+m.title+" begins. Heroes act in turn order — teal tiles are reachable.");
+ newRound();render();
+}
+function newRound(){
+ units.forEach(u=>{u.moved=false;u.acted=false;if(u.cd>0)u.cd--;if(u.guard>0)u.guard--});
+ order=units.filter(u=>u.hp>0).sort((a,b)=>b.spd-a.spd||(a.team==="hero"?-1:1));
+ turnIdx=0;
+ if(battle===1&&round===3&&MAPS[1].reinforce){MAPS[1].reinforce.forEach(f=>{if(!unitAt(f[1],f[2])){const u=mkUnit(f[0],f[1],f[2],"enemy");u.acted=true;units.push(u);order.push(u)}});
+  log("⚠️ Gloam reinforcements pour in from the east!")}
+ nextTurn();
+}
+function nextTurn(){
+ if(checkEnd())return;
+ while(turnIdx<order.length&&(order[turnIdx].hp<=0||order[turnIdx].acted))turnIdx++;
+ if(turnIdx>=order.length){round++;log("— Round "+round+" —");newRound();return}
+ active=order[turnIdx];mode="move";undoState=null;
+ cursor={x:active.x,y:active.y};
+ computeReach();
+ if(active.team==="enemy"){busy=true;render();setTimeout(enemyAct,650)}
+ else{busy=false;render()}
+}
+function moveCost(x,y){const t=tileAt(x,y);if(t==="~")return 99;return(t==="f"||t==="h")?2:1}
+function computeReach(){
+ reachable=new Map();if(!active)return;
+ const key=(x,y)=>x+","+y,distM=new Map([[key(active.x,active.y),0]]),q=[[active.x,active.y,0]];
+ while(q.length){const[x,y,d]=q.shift();
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;
+   if(nx<0||ny<0||nx>=W||ny>=H)continue;const occ=unitAt(nx,ny);
+   if(occ&&occ.team!==active.team)continue;
+   const nd=d+moveCost(nx,ny);
+   if(nd<=active.move&&nd<(distM.get(key(nx,ny))??99)){distM.set(key(nx,ny),nd);q.push([nx,ny,nd])}}}
+ distM.forEach((d,k)=>{const[x,y]=k.split(",").map(Number);if(!unitAt(x,y)||unitAt(x,y)===active)reachable.set(k,d)});
+}
+function effRng(u){return u.rng+(tileAt(u.x,u.y)==="h"?1:0)}
+function effDef(u){const t=tileAt(u.x,u.y);return u.def+((t==="f"||t==="r")?2:0)+(u.guard>0?4:0)}
+function dmgCalc(att,def){const hill=tileAt(att.x,att.y)==="h"?2:0;
+ return Math.max(1,att.atk+hill-effDef(def))}
+function targetsFor(u,kind){
+ if(kind==="attack")return units.filter(t=>t.hp>0&&t.team!==u.team&&dist(u,t)<=effRng(u));
+ if(kind==="ability"){
+  if(u.cls==="cleric")return units.filter(t=>t.hp>0&&t.team==="hero"&&t.hp<t.maxhp&&dist(u,t)<=3);
+  if(u.cls==="pyro")return units.filter(t=>t.hp>0&&t.team==="enemy"&&dist(u,t)<=3);
+  if(u.cls==="ranger")return units.filter(t=>t.hp>0&&t.team==="enemy"&&t.y===u.y);
+  if(u.cls==="warden")return[u];}
+ return[]}
+function floatText(x,y,txt,color){const b=$("board"),el=document.createElement("div");el.className="float";el.textContent=txt;
+ if(color)el.style.color=color;el.style.left=((x+.25)/W*100)+"%";el.style.top=((y)/H*100)+"%";
+ b.style.position="relative";b.appendChild(el);setTimeout(()=>el.remove(),1150)}
+function strike(att,def,mult=1,label){
+ const crit=rnd()<.15;let d=Math.round(dmgCalc(att,def)*mult*(0.9+rnd()*0.25));if(crit)d=Math.round(d*1.6);
+ def.hp-=d;floatText(def.x,def.y,(crit?"CRIT ":"")+"-"+d,crit?"#ffd34d":"#ffb0a0");beep(crit?220:160,.12,"square",.04);
+ log(GLYPH[att.cls]+" "+att.name+" hits "+def.name+" for <b>"+d+"</b>"+(crit?" (critical!)":"")+(label?" — "+label:"")+".");
+ if(def.hp<=0){def.hp=0;log("💀 "+def.name+" falls!");beep(90,.25,"sawtooth",.05)}
+ return d}
+function doAttack(att,def){
+ strike(att,def);
+ if(def.hp>0&&dist(att,def)<=effRng(def)){log("↩️ "+def.name+" counterattacks!");strike(def,att,.7)}
+ finishUnit(att)}
+function doAbility(u,target){
+ u.cd=3;const c=CLASSES[u.cls];log("✦ "+u.name+" uses <b>"+c.ability+"</b>!");beep(660,.16,"triangle",.06);
+ if(u.cls==="warden"){units.filter(t=>t.hp>0&&t.team==="hero"&&dist(u,t)<=1).forEach(t=>{t.guard=2;floatText(t.x,t.y,"🛡+DEF","#bff5e8")})}
+ else if(u.cls==="ranger"){targetsFor(u,"ability").slice().forEach(t=>{t.hp-=6;floatText(t.x,t.y,"-6","#ffb0a0");
+   if(t.hp<=0){t.hp=0;log("💀 "+t.name+" falls to the volley!")}})}
+ else if(u.cls==="pyro"){units.filter(t=>t.hp>0&&t.team==="enemy"&&Math.abs(t.x-target.x)<=1&&Math.abs(t.y-target.y)<=1)
+   .forEach(t=>{t.hp-=7;floatText(t.x,t.y,"🔥-7","#ffb36b");if(t.hp<=0){t.hp=0;log("💀 "+t.name+" burns away!")}})}
+ else if(u.cls==="cleric"){const h=Math.min(14,target.maxhp-target.hp);target.hp+=h;
+   floatText(target.x,target.y,"+"+h,"#9df2a8");log("🌿 Mira mends "+target.name+" for "+h+".")}
+ finishUnit(u)}
+function finishUnit(u){u.acted=true;mode="move";render();
+ if(checkEnd())return;turnIdx++;setTimeout(nextTurn,420)}
+function checkEnd(){
+ if(over)return true;
+ const heroes=units.some(u=>u.team==="hero"&&u.hp>0),foes=units.some(u=>u.team==="enemy"&&u.hp>0);
+ if(heroes&&foes)return false;over=true;busy=true;render();
+ const win=!foes;
+ $("endIcon").textContent=win?(battle===2?"🌅":"🏮"):"🌑";
+ $("endTitle").textContent=win?(battle===2?"The Vale Relights!":"Battle Won!"):"The Lanterns Go Dark";
+ $("endText").textContent=win?(battle===2?
+  "The Gloam King dissolves into morning mist. One by one, the lanterns of the Hollow Vale bloom back to life. Thank you for playing — campaign complete in round "+round+" of the final battle.":
+  "The road ahead glows a little brighter. Your heroes catch their breath, fully restored, and press on.") :
+  "The last flame gutters out… but lanterns can always be relit. Try using forest cover, hills for range, and Mira's Mend before heroes fall.";
+ $("endBtn").textContent=win?(battle===2?"▶ Play again":"▶ Next battle"):"↻ Retry battle";
+ $("endBtn").onclick=()=>{$("endScreen").classList.add("hidden");
+   startBattle(win?(battle===2?0:battle+1):battle)};
+ setTimeout(()=>$("endScreen").classList.remove("hidden"),700);
+ return true}
+function enemyAct(){
+ const u=active;if(!u||u.hp<=0||over){turnIdx++;nextTurn();return}
+ const heroes=units.filter(t=>t.team==="hero"&&t.hp>0);
+ const inRange=heroes.filter(t=>dist(u,t)<=effRng(u)).sort((a,b)=>a.hp-b.hp);
+ if(inRange.length){doAttack(u,inRange[0]);return}
+ // move toward nearest hero: pick reachable tile minimising distance, preferring cover
+ computeReach();let best={x:u.x,y:u.y},bestScore=1e9;
+ reachable.forEach((d,k)=>{const[x,y]=k.split(",").map(Number);
+  const nd=Math.min(...heroes.map(t=>Math.abs(t.x-x)+Math.abs(t.y-y)));
+  const cover=(tileAt(x,y)==="f"||tileAt(x,y)==="r")?-0.6:0,score=nd+cover+d*0.01;
+  if(score<bestScore){bestScore=score;best={x,y}}});
+ u.x=best.x;u.y=best.y;u.moved=true;render();beep(300,.07,"sine",.03);
+ setTimeout(()=>{if(over)return;
+  const t=heroes.filter(t=>t.hp>0&&dist(u,t)<=effRng(u)).sort((a,b)=>a.hp-b.hp)[0];
+  if(t)doAttack(u,t);else{log(GLYPH[u.cls]+" "+u.name+" advances through the gloom.");finishUnit(u)}},480)}
+function render(){
+ $("roundPill").innerHTML="Round <b>"+round+"</b>";
+ $("phasePill").textContent=over?"Battle over":active?(active.team==="hero"?"Your move · "+active.name:"Enemy turn · "+active.name):"—";
+ // turn order
+ const ord=$("order");ord.innerHTML='<span class="lbl">Turn order</span>'+order.filter(u=>u.hp>0).map(u=>
+  '<div class="chip '+(u.team==="enemy"?"enemy":"")+(u===active?" active":u.acted?" done":"")+'"><span class="dot">'+GLYPH[u.cls]+
+  '</span>'+u.name.split(" ").pop()+' · '+u.hp+'♥</div>').join("");
+ // board
+ const board=$("board");board.innerHTML="";
+ const atkT=(active&&active.team==="hero"&&(mode==="attack"))?targetsFor(active,"attack"):[];
+ const abT=(active&&active.team==="hero"&&mode==="ability")?targetsFor(active,"ability"):[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const[tn,tg]=TERR[tileAt(x,y)],d=document.createElement("div");
+  d.className="tile "+tn;d.dataset.x=x;d.dataset.y=y;
+  if(active&&active.team==="hero"&&mode==="move"&&!active.moved&&reachable.has(x+","+y))d.classList.add("move");
+  const occ=unitAt(x,y);
+  if(occ&&atkT.includes(occ))d.classList.add("target");
+  if(occ&&abT.includes(occ))d.classList.add(active.cls==="cleric"?"healt":"target");
+  if(cursor.x===x&&cursor.y===y&&active&&active.team==="hero")d.classList.add("cursor");
+  d.innerHTML='<span class="coord">'+(x+1)+","+(y+1)+'</span>'+(tg?'<span class="terr">'+tg+"</span>":"")+
+   (occ?'<div class="unit '+(occ.team==="enemy"?"enemy":"")+(occ.cls==="king"?" boss":"")+(occ===active?" active":"")+
+    '"><span class="glyph">'+GLYPH[occ.cls]+'</span><span class="nm">'+occ.name.split(" ").pop()+'</span></div>'+
+    '<span class="hpnum">'+occ.hp+'</span>'+(occ.guard>0?'<span class="badge">🛡️</span>':"")+
+    '<div class="hpbar"><i style="width:'+Math.max(0,occ.hp/occ.maxhp*100)+'%"></i></div>':"");
+  d.onclick=()=>clickTile(x,y);
+  d.onmouseenter=()=>{cursor={x,y};hoverTile(x,y)};
+  board.appendChild(d)}
+ // side panel: inspected = cursor unit or active
+ const insp=unitAt(cursor.x,cursor.y)||active;
+ if(insp){const c=CLASSES[insp.cls];
+  $("uName").textContent=GLYPH[insp.cls]+" "+insp.name;
+  $("uSub").textContent=insp.role+" · "+(insp.team==="hero"?"Lantern-bearer":"Gloam")+
+   (c.ability?" · ✦ "+c.ability+(insp.cd>0?" (ready in "+insp.cd+")":" ready"):"");
+  $("uStats").innerHTML=
+   "<div><span>Health</span><b>"+insp.hp+" / "+insp.maxhp+"</b></div>"+
+   "<div><span>Attack</span><b>"+insp.atk+"</b></div>"+
+   "<div><span>Defence</span><b>"+effDef(insp)+"</b></div>"+
+   "<div><span>Move</span><b>"+insp.move+"</b></div>"+
+   "<div><span>Range</span><b>"+effRng(insp)+"</b></div>"+
+   "<div><span>Speed</span><b>"+insp.spd+"</b></div>"}
+ const heroTurn=active&&active.team==="hero"&&!over&&!busy;
+ $("attackBtn").disabled=!heroTurn||!targetsFor(active,"attack").length;
+ $("abilityBtn").disabled=!heroTurn||active.cd>0||!targetsFor(active,"ability").length;
+ $("abilityBtn").textContent="✦ "+(active&&CLASSES[active.cls].ability?CLASSES[active.cls].ability:"Ability")+
+   (active&&active.cd>0?" ("+active.cd+")":"");
+ $("waitBtn").disabled=!heroTurn;
+ $("undoBtn").disabled=!heroTurn||!undoState;
+ $("hint").textContent=!heroTurn?"":mode==="move"?(active.moved?"Choose Attack, Ability or Wait":"Click a teal tile to move"):
+  mode==="attack"?"Click a red enemy to strike":"Click a highlighted target";
+}
+function hoverTile(x,y){
+ const occ=unitAt(x,y);
+ if(active&&active.team==="hero"&&occ&&occ.team==="enemy"&&dist(active,occ)<=effRng(active)){
+  const d=dmgCalc(active,occ),counter=occ.hp>d&&dist(active,occ)<=effRng(occ);
+  $("forecast").innerHTML="⚔ <b>"+active.name+"</b> → <b>"+occ.name+"</b>: ~"+d+" damage"+
+   (occ.hp<=d?" — <b>lethal!</b>":" (leaves "+(occ.hp-d)+" HP)")+
+   (counter?"<br>↩ Counterattack: ~"+Math.round(dmgCalc(occ,active)*.7)+" damage back.":"<br>No counterattack — outside its range.")}
+ renderCursorOnly()}
+function renderCursorOnly(){document.querySelectorAll(".tile").forEach(t=>{
+ t.classList.toggle("cursor",+t.dataset.x===cursor.x&&+t.dataset.y===cursor.y&&active&&active.team==="hero")})}
+function clickTile(x,y){
+ if(busy||over||!active||active.team!=="hero")return;
+ cursor={x,y};const occ=unitAt(x,y);
+ if(mode==="attack"&&occ&&targetsFor(active,"attack").includes(occ)){doAttack(active,occ);return}
+ if(mode==="ability"&&occ&&targetsFor(active,"ability").includes(occ)){doAbility(active,occ);return}
+ if(mode==="ability"&&active.cls==="pyro"&&dist(active,{x,y})<=3){doAbility(active,{x,y});return}
+ if(mode==="move"&&!active.moved&&reachable.has(x+","+y)&&(!occ||occ===active)){
+  undoState={x:active.x,y:active.y};active.x=x;active.y=y;active.moved=true;beep(520,.07,"sine",.04);
+  log(GLYPH[active.cls]+" "+active.name+" moves to ("+(x+1)+","+(y+1)+").");
+  mode=targetsFor(active,"attack").length?"attack":"move";render();return}
+ render()}
+$("attackBtn").onclick=()=>{mode="attack";render()};
+$("abilityBtn").onclick=()=>{if(active.cls==="warden"||active.cls==="ranger")doAbility(active,active);
+ else{mode="ability";render()}};
+$("waitBtn").onclick=()=>{log(GLYPH[active.cls]+" "+active.name+" waits, lantern held high.");finishUnit(active)};
+$("undoBtn").onclick=()=>{if(undoState){active.x=undoState.x;active.y=undoState.y;active.moved=false;undoState=null;mode="move";computeReach();render()}};
+$("restartBtn").onclick=()=>startBattle(battle);
+$("soundBtn").onclick=e=>{sound=!sound;e.target.textContent="Sound: "+(sound?"on":"off")};
+$("startBtn").onclick=()=>{$("title").classList.add("hidden");beep(880,.2,"triangle",.06)};
+$("howBtn").onclick=()=>$("how").classList.toggle("hidden");
+document.addEventListener("keydown",e=>{
+ if(!$("title").classList.contains("hidden")){if(e.key==="Enter")$("startBtn").click();return}
+ if(busy||over||!active||active.team!=="hero")return;
+ const k=e.key;
+ if(k.startsWith("Arrow")){e.preventDefault();
+  cursor.x=Math.min(W-1,Math.max(0,cursor.x+(k==="ArrowRight"?1:k==="ArrowLeft"?-1:0)));
+  cursor.y=Math.min(H-1,Math.max(0,cursor.y+(k==="ArrowDown"?1:k==="ArrowUp"?-1:0)));
+  hoverTile(cursor.x,cursor.y);render()}
+ else if(k==="Enter")clickTile(cursor.x,cursor.y);
+ else if(k==="a"||k==="A")$("attackBtn").click();
+ else if(k==="q"||k==="Q")$("abilityBtn").click();
+ else if(k===" "){e.preventDefault();$("waitBtn").click()}
+ else if(k==="Escape"){mode="move";render()}});
+startBattle(0);
+// screenshot staging: ?shot=cover|battle|forecast|boss
+const shot=new URLSearchParams(location.search).get("shot");
+if(shot&&shot!=="cover"){
+ $("title").classList.add("hidden");
+ if(shot==="boss"){startBattle(2);round=2;
+  units.forEach(u=>{if(u.team==="enemy")u.hp=Math.max(6,u.hp-9)});render()}
+ if(shot==="battle"||shot==="forecast"){
+  // advance to Sella (ranger) mid-battle with move range shown
+  units.forEach(u=>{if(u.cls==="husk")u.hp=13;if(u.cls==="brute")u.hp=29});
+  const sella=units.find(u=>u.cls==="ranger");sella.x=4;sella.y=1;
+  const husk=units.find(u=>u.cls==="husk");husk.x=6;husk.y=1;
+  order=units.filter(u=>u.hp>0).sort((a,b)=>b.spd-a.spd);
+  order.forEach(u=>u.acted=(u.spd>sella.spd));active=sella;turnIdx=order.indexOf(sella);
+  mode=shot==="forecast"?"attack":"move";active.moved=shot==="forecast";
+  cursor={x:6,y:1};computeReach();render();hoverTile(6,1);
+  log("🏹 Sella takes the hill road — the Husk is in her sights.");
+  log("🛡️ Bram holds the ford. 🌿 Mira keeps the lanterns lit.")}
+}
+</script></body></html>
