@@ -10,6 +10,7 @@ An original turn-based tactics game built for the make.fun bounty
 The vale's lanterns have gone dark and the Gloam walks the old roads. Lead four
 lantern-bearers — a Warden, a Ranger, a Pyromancer and a Cleric — through three
 grid battles against husks, stingers, brutes, hexers and the Gloam King.
+Relight the vale, one lantern at a time.
 
 ## Play
 

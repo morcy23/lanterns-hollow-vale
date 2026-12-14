@@ -1,16 +1,17 @@
-// Lanterns of the Hollow Vale — hand-in program for the make.fun tactics
-// turn-based tactics bounty. Node standard library only, no network access.
-// It stages the playable game and its screenshots in the output
-// directory, then asks the vendored make.fun library to summarise
-// them into dossier.json for the judges. Running it twice over the
-// same repository produces byte-identical output.
+// Lanterns of the Hollow Vale — hand-in program for the make.fun
+// turn-based tactics bounty. Node standard library only, no network
+// access. It stages the playable game and its screenshots in the
+// output directory, then asks the vendored make.fun library to
+// summarise them into dossier.json for the judges. Running it twice
+// over the same repository produces byte-identical output.
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDossier, DossierError, type DossierCaps } from "./vendor/makefun-game.ts";
 
 // Where this file lives is the repository root; the grader collects
-// /output, while a local check can redirect with MAKEFUN_OUTPUT_DIR.
+// /output, while a local check can redirect with MAKEFUN_OUTPUT_DIR
+// (handy for the byte-identical double-run check).
 const repoRoot = fileURLToPath(new URL(".", import.meta.url));
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
@@ -40,7 +41,10 @@ const caps: DossierCaps = {
 try {
   const dossier = buildDossier(outputDir, caps);
   writeFileSync(join(outputDir, "dossier.json"), dossier);
-  console.log("Lanterns of the Hollow Vale: staged game/, screenshots/ and dossier.json");
+  console.log(
+    "Lanterns of the Hollow Vale: staged game/, screenshots/ and dossier.json " +
+      `(${dossier.length} bytes) in ${outputDir}`,
+  );
 } catch (err) {
   if (err instanceof DossierError) {
     // A refusal means the entry breaks a published cap; surface the
